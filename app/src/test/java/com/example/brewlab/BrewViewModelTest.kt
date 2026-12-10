@@ -4,11 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import com.example.brewlab.data.FakeBrewRepository
 import com.example.brewlab.model.BrewLog
 import com.example.brewlab.ui.BrewViewModel
-import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.assertFalse
-import junit.framework.TestCase.assertNotNull
-import junit.framework.TestCase.assertNull
-import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -16,6 +11,11 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -64,7 +64,7 @@ class BrewViewModelTest {
     }
 
     @Test
-    fun saveBrew_updatesObservedBrewsList() = runTest {
+    fun saveBrew_updatesObservedBrewsList_andAddsUnknownBeanToCatalog() = runTest {
         val repo = FakeBrewRepository()
         val vm = BrewViewModel(repo)
 
@@ -86,6 +86,9 @@ class BrewViewModelTest {
         assertEquals(6, vm.uiState.value.brews.size)
         assertEquals("Etolia Espresso", vm.uiState.value.brews.last().beanName)
         assertEquals(3, vm.uiState.value.pendingSyncCount)
+        assertEquals(6, vm.uiState.value.beans.size)
+        assertEquals("Etolia Espresso", vm.uiState.value.beans.last().name)
+        assertFalse(vm.uiState.value.beans.last().isSynced)
     }
 
     @Test

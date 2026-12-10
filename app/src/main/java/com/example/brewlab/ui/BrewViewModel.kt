@@ -50,6 +50,22 @@ class BrewViewModel(
 
     fun saveBrew(brew: BrewLog) {
         viewModelScope.launch {
+            val isNewBean = _uiState.value.beans.none {
+                it.name.equals(brew.beanName, ignoreCase = true)
+            }
+            if (isNewBean) {
+                val seed = brew.beanName.trim().lowercase().replace(" ", "-")
+                repository.saveBean(
+                    CoffeeBean(
+                        id = 0,
+                        name = brew.beanName,
+                        roastLevel = brew.roastLevel,
+                        baselineMicrons = brew.grindMicrons,
+                        imageUrl = "https://picsum.photos/seed/$seed/600/300",
+                        isSynced = false,
+                    )
+                )
+            }
             repository.saveBrew(brew)
         }
     }
