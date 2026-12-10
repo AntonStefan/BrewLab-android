@@ -114,4 +114,16 @@ class BrewViewModelTest {
         assertNotNull(vm.uiState.value.errorMessage)
         assertEquals(5, vm.uiState.value.brews.size)
     }
+
+    @Test
+    fun deleteBrew_removesMatchingBrewFromState() = runTest {
+        val repo = FakeBrewRepository()
+        val vm = BrewViewModel(repo)
+        val idToDelete = vm.uiState.value.brews.first().id
+
+        vm.deleteBrew(idToDelete)
+
+        assertEquals(4, vm.uiState.value.brews.size)
+        assertTrue(vm.uiState.value.brews.none { it.id == idToDelete })
+    }
 }

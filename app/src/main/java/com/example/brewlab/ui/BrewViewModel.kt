@@ -82,6 +82,12 @@ class BrewViewModel(
         }
     }
 
+    fun deleteBrew(id: Int) {
+        viewModelScope.launch {
+            repository.deleteBrew(id)
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
