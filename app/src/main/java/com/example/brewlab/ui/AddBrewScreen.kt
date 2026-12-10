@@ -37,8 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.brewlab.BrewLog
-import com.example.brewlab.recommendGrindAdjustment
+import com.example.brewlab.model.BrewLog
+import com.example.brewlab.model.recommendGrindAdjustment
 import com.example.brewlab.ui.theme.BrewLabTheme
 
 // ─────────────────────────────────────────────────────────────────────────────

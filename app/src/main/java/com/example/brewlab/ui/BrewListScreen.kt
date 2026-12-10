@@ -32,8 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.brewlab.BrewLog
-import com.example.brewlab.sampleBrewLogs
+import com.example.brewlab.model.BrewLog
+import com.example.brewlab.model.sampleBrewLogs
 import com.example.brewlab.ui.theme.BrewLabTheme
 
 // ─────────────────────────────────────────────────────────────────────────────

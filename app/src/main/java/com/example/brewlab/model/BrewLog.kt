@@ -1,4 +1,4 @@
-package com.example.brewlab
+package com.example.brewlab.model
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Data Model
@@ -29,6 +29,8 @@ data class BrewLog(
     val tasteProfile: String,     // "Sour" | "Balanced" | "Bitter"
     val rating: Int,              // 1..5
     val isSynced: Boolean,
+    val grinderModel: String = "KINGrinder P2",
+    val grindMicrons: Int = grindClicks * 33,
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
