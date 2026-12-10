@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.brewlab.model.BrewLog
+import com.example.brewlab.model.sampleBrewLogs
 import com.example.brewlab.ui.AddBrewScreen
 import com.example.brewlab.ui.BrewListScreen
 import com.example.brewlab.ui.theme.BrewLabTheme
