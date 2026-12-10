@@ -48,6 +48,7 @@ fun BrewListScreen(
     onRefresh: () -> Unit,
     onDismissError: () -> Unit,
     onAddClick: () -> Unit,
+    onBrewClick: (Int) -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -121,6 +122,7 @@ fun BrewListScreen(
                 }
             }
 
+            NotificationPermissionBanner()
             // ── Filter chips ──────────────────────────────────────────────────
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -150,7 +152,7 @@ fun BrewListScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(state.visibleBrews, key = { it.id }) { log ->
-                        BrewLogCard(log)
+                        BrewLogCard(log = log, onClick = {onBrewClick(log.id)})
                     }
                 }
             }
@@ -163,10 +165,11 @@ fun BrewListScreen(
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun BrewLogCard(log: BrewLog) {
+private fun BrewLogCard(log: BrewLog, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        onClick = onClick,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
 
@@ -277,6 +280,7 @@ fun BrewListScreenPreview() {
             onRefresh = {},
             onDismissError = {},
             onAddClick = {},
+            onBrewClick = {},
         )
     }
 }
