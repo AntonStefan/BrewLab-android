@@ -7,15 +7,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.brewlab.model.BrewLog
-import com.example.brewlab.model.sampleBrewLogs
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.brewlab.ui.AddBrewScreen
 import com.example.brewlab.ui.BrewListScreen
+import com.example.brewlab.ui.BrewViewModel
 import com.example.brewlab.ui.theme.BrewLabTheme
 
 class MainActivity : ComponentActivity() {
@@ -31,34 +29,31 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun BrewLabApp() {
-    val brewLogs: SnapshotStateList<BrewLog> = remember {
-        sampleBrewLogs.toMutableStateList()
-    }
-    var showAddScreen by remember { mutableStateOf(false) }
+fun BrewLabApp(
+    viewModel: BrewViewModel = viewModel(factory = BrewViewModel.factory(AppGraph.repository)),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showAddScreen by rememberSaveable { mutableStateOf(false) }
 
     if (showAddScreen) {
         AddBrewScreen(
-            nextId = (brewLogs.maxOfOrNull { log -> log.id } ?: 0) + 1,
+            beans = uiState.beans,
+            grinders = uiState.grinders,
+            lastDoseForMethod = viewModel::lastDoseForMethod,
             onSaveBrew = { newLog ->
-                brewLogs.add(newLog)
+                viewModel.saveBrew(newLog)
                 showAddScreen = false
             },
+
             onCancel = { showAddScreen = false },
         )
     } else {
         BrewListScreen(
-            logs = brewLogs,
+            state = uiState,
+            onFilterSelect = viewModel::setMethodFilter,
+            onRefresh = viewModel::refresh,
+            onDismissError = viewModel::dismissError,
             onAddClick = { showAddScreen = true },
         )
-
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun BrewLabAppPreview() {
-    BrewLabTheme {
-        BrewLabApp()
     }
 }

@@ -17,16 +17,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -45,20 +43,34 @@ private val filterOptions = listOf("All", "Moka Pot", "Espresso", "V60")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrewListScreen(
-    logs: List<BrewLog>,
+    state: BrewUiState,
+    onFilterSelect: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onDismissError: () -> Unit,
     onAddClick: () -> Unit,
 ) {
-    var selectedFilter by remember { mutableStateOf("All") }
-
-    val filteredLogs = remember(logs, selectedFilter) {
-        if (selectedFilter == "All") logs
-        else logs.filter { log -> log.brewMethod == selectedFilter }
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("BrewLab Journal", fontWeight = FontWeight.Bold) },
+                title = {
+                    Column {
+                        Text("BrewLab Journal", fontWeight = FontWeight.Bold)
+                        if (state.pendingSyncCount > 0) {
+                            Text(
+                                text = "${state.pendingSyncCount} pending sync",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    TextButton(
+                        onClick = onRefresh,
+                        enabled = !state.isLoading,
+                    ) {
+                        Text("↻ Sync")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -76,6 +88,39 @@ fun BrewListScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            if (state.isLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            // Offline / sync error banner (cached brews stay visible below)
+            state.errorMessage?.let { message ->
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onRefresh) { Text("Retry") }
+                        TextButton(onClick = onDismissError) { Text("✕") }
+                    }
+                }
+            }
+
             // ── Filter chips ──────────────────────────────────────────────────
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -83,21 +128,30 @@ fun BrewListScreen(
             ) {
                 items(filterOptions) { option ->
                     FilterChip(
-                        selected = selectedFilter == option,
-                        onClick = { selectedFilter = option },
+                        selected = state.selectedMethodFilter == option,
+                        onClick = { onFilterSelect(option) },
                         label = { Text(option) },
                     )
                 }
             }
 
             // ── Brew log list ─────────────────────────────────────────────────
-            LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(filteredLogs, key = { it.id }) { log ->
-                    BrewLogCard(log)
+            if (state.visibleBrews.isEmpty()) {
+                Text(
+                    text = "No brews logged for ${state.selectedMethodFilter} yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(state.visibleBrews, key = { it.id }) { log ->
+                        BrewLogCard(log)
+                    }
                 }
             }
         }
@@ -146,7 +200,8 @@ private fun BrewLogCard(log: BrewLog) {
             Spacer(Modifier.height(8.dp))
 
             // Brew details
-            BrewDetailRow("Grind", "${log.grindClicks} clicks")
+            BrewDetailRow("Grinder", log.grinderModel)
+            BrewDetailRow("Grind", "${log.grindClicks} clicks (${log.grindMicrons} µm)")
             BrewDetailRow("Dose", "${log.doseGrams} g")
             BrewDetailRow("Brew time", "${log.brewTimeSeconds} s")
 
@@ -216,6 +271,12 @@ private fun BrewDetailRow(label: String, value: String) {
 @Composable
 fun BrewListScreenPreview() {
     BrewLabTheme {
-                BrewListScreen(logs = sampleBrewLogs) {}
+        BrewListScreen(
+            state = BrewUiState(brews = sampleBrewLogs),
+            onFilterSelect = {},
+            onRefresh = {},
+            onDismissError = {},
+            onAddClick = {},
+        )
     }
 }

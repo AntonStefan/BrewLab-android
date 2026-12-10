@@ -14,7 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,11 +29,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,48 +42,73 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.brewlab.data.sampleBeans
+import com.example.brewlab.data.sampleGrinders
 import com.example.brewlab.model.BrewLog
+import com.example.brewlab.model.CoffeeBean
+import com.example.brewlab.model.GrinderProfile
 import com.example.brewlab.model.recommendGrindAdjustment
 import com.example.brewlab.ui.theme.BrewLabTheme
+import kotlinx.coroutines.delay
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Constants
-// ─────────────────────────────────────────────────────────────────────────────
-
-private val roastLevels  = listOf("Light", "Medium", "Dark")
-private val brewMethods  = listOf("Moka Pot", "Espresso", "V60")
+private val roastLevels = listOf("Light", "Medium", "Dark")
+private val brewMethods = listOf("Moka Pot", "Espresso", "V60")
 private val tasteOptions = listOf("Sour", "Balanced", "Bitter")
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Screen
-// ─────────────────────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddBrewScreen(
+    beans: List<CoffeeBean>,
+    grinders: List<GrinderProfile>,
+    lastDoseForMethod: (String) -> Double?,
     onSaveBrew: (BrewLog) -> Unit,
     onCancel: () -> Unit,
-    nextId: Int = 0,
 ) {
-    // ── Form state ────────────────────────────────────────────────────────────
-    var beanName        by remember { mutableStateOf("") }
-    var roastLevel      by remember { mutableStateOf(roastLevels[1]) }   // "Medium"
-    var brewMethod      by remember { mutableStateOf(brewMethods[0]) }   // "Moka Pot"
-    var grindClicks     by remember { mutableIntStateOf(15) }
-    var doseGramsText   by remember { mutableStateOf("") }
-    var brewTimeText    by remember { mutableStateOf("") }
-    var tasteProfile    by remember { mutableStateOf(tasteOptions[1]) }  // "Balanced"
-    var rating          by remember { mutableIntStateOf(3) }
+    // Process-death-safe form state
+    var beanName by rememberSaveable { mutableStateOf("") }
+    var roastLevel by rememberSaveable { mutableStateOf(roastLevels[1]) }
+    var brewMethod by rememberSaveable { mutableStateOf(brewMethods[0]) }
+    var selectedGrinderId by rememberSaveable { mutableIntStateOf(grinders.firstOrNull()?.id ?: 0) }
+    var grindClicks by rememberSaveable { mutableIntStateOf(15) }
+    var doseGramsText by rememberSaveable { mutableStateOf("") }
+    var brewTimeText by rememberSaveable { mutableStateOf("") }
+    var tasteProfile by rememberSaveable { mutableStateOf(tasteOptions[1]) }
+    var rating by rememberSaveable { mutableIntStateOf(3) }
 
-    // ── Live grind recommendation ─────────────────────────────────────────────
-    val grindTip by remember {
-        derivedStateOf { recommendGrindAdjustment(grindClicks, tasteProfile) }
+    // Dropdown open/closed state (ephemeral UI state)
+    var beanMenuExpanded by remember { mutableStateOf(false) }
+    var grinderMenuExpanded by remember { mutableStateOf(false) }
+
+    // Extraction stopwatch state
+    var isTimerRunning by rememberSaveable { mutableStateOf(false) }
+    var elapsedSeconds by rememberSaveable { mutableIntStateOf(0) }
+
+    // Auto-fill dose on first open from the last brew of the default method
+    LaunchedEffect(Unit) {
+        if (doseGramsText.isEmpty()) {
+            lastDoseForMethod(brewMethod)?.let { doseGramsText = it.toString() }
+        }
     }
 
-    // ── Save guard ────────────────────────────────────────────────────────────
-    val canSave = (beanName.isNotBlank()
-            && (doseGramsText.toDoubleOrNull() != null)
-            && (brewTimeText.toIntOrNull() != null))
+    // Tick stopwatch once per second while running
+    LaunchedEffect(isTimerRunning) {
+        while (isTimerRunning) {
+            delay(1_000L)
+            elapsedSeconds++
+        }
+    }
+
+    val selectedGrinder = grinders.firstOrNull { it.id == selectedGrinderId } ?: grinders.firstOrNull()
+    val micronsPerClick = selectedGrinder?.micronsPerClick ?: 33
+    val grinderModelName = selectedGrinder?.modelName ?: "KINGrinder P2"
+    val grindMicrons = grindClicks * micronsPerClick
+    val matchingBeans = beans.filter { it.name.contains(beanName.trim(), ignoreCase = true) }
+
+    val beanMenuOpen = beanMenuExpanded && matchingBeans.isNotEmpty()
+
+    val canSave = beanName.isNotBlank() &&
+            doseGramsText.toDoubleOrNull() != null &&
+            brewTimeText.toIntOrNull() != null
 
     Scaffold(
         topBar = {
@@ -99,27 +129,91 @@ fun AddBrewScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-
-            // ── Bean name ─────────────────────────────────────────────────────
-            SectionLabel("Bean Name")
-            OutlinedTextField(
-                value = beanName,
-                onValueChange = { beanName = it },
-                placeholder = { Text("e.g. Ethiopia Yirgacheffe") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // ── Searchable Coffee Bean Dropdown ───────────────────────────────
+            SectionLabel("Coffee Bean")
+            ExposedDropdownMenuBox(
+                expanded = beanMenuExpanded,
+                onExpandedChange = { beanMenuExpanded = it },
+            ) {
+                OutlinedTextField(
+                    value = beanName,
+                    onValueChange = {
+                        beanName = it
+                        beanMenuExpanded = true
+                    },
+                    placeholder = { Text("Search catalog or type a new bean") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = beanMenuOpen)
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                        .fillMaxWidth(),
+                )
+                ExposedDropdownMenu(
+                    expanded = beanMenuOpen,
+                    onDismissRequest = { beanMenuExpanded = false },
+                ) {
+                    matchingBeans.forEach { bean ->
+                        DropdownMenuItem(
+                            text = { Text("${bean.name} (${bean.roastLevel})") },
+                            onClick = {
+                                beanName = bean.name
+                                roastLevel = bean.roastLevel
+                                grindClicks = (bean.baselineMicrons / micronsPerClick).coerceAtLeast(1)
+                                beanMenuExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
 
             // ── Roast level ───────────────────────────────────────────────────
             SectionLabel("Roast Level")
             ChipRow(options = roastLevels, selected = roastLevel) { roastLevel = it }
 
-            // ── Brew method ───────────────────────────────────────────────────
+            // ── Brew method (auto-fills last dose for that method) ────────────
             SectionLabel("Brew Method")
-            ChipRow(options = brewMethods, selected = brewMethod) { brewMethod = it }
+            ChipRow(options = brewMethods, selected = brewMethod) { method ->
+                brewMethod = method
+                lastDoseForMethod(method)?.let { doseGramsText = it.toString() }
+            }
 
-            // ── Grind clicks ──────────────────────────────────────────────────
-            SectionLabel("Grind Clicks")
+            // ── Grinder Profile Dropdown ──────────────────────────────────────
+            SectionLabel("Grinder Profile")
+            ExposedDropdownMenuBox(
+                expanded = grinderMenuExpanded,
+                onExpandedChange = { grinderMenuExpanded = it },
+            ) {
+                OutlinedTextField(
+                    value = "$grinderModelName ($micronsPerClick µm/click)",
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = grinderMenuExpanded)
+                    },
+                    modifier = Modifier
+                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        .fillMaxWidth(),
+                )
+                ExposedDropdownMenu(
+                    expanded = grinderMenuExpanded,
+                    onDismissRequest = { grinderMenuExpanded = false },
+                ) {
+                    grinders.forEach { grinder ->
+                        DropdownMenuItem(
+                            text = { Text("${grinder.modelName} (${grinder.micronsPerClick} µm/click)") },
+                            onClick = {
+                                selectedGrinderId = grinder.id
+                                grinderMenuExpanded = false
+                            },
+                        )
+                    }
+                }
+            }
+
+            // ── Grind clicks + normalized microns ─────────────────────────────
+            SectionLabel("Grind Setting")
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -128,7 +222,7 @@ fun AddBrewScreen(
                     Text("−", style = MaterialTheme.typography.titleLarge)
                 }
                 Text(
-                    text = "$grindClicks clicks",
+                    text = "$grindClicks clicks ($grindMicrons µm)",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -148,12 +242,56 @@ fun AddBrewScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // ── Brew time ─────────────────────────────────────────────────────
-            SectionLabel("Brew Time (seconds)")
+            // ── Extraction Stopwatch + Brew Time ──────────────────────────────
+            SectionLabel("Extraction Timer & Brew Time (seconds)")
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "%02d:%02d".format(elapsedSeconds / 60, elapsedSeconds % 60),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (isTimerRunning) {
+                                    isTimerRunning = false
+                                    brewTimeText = elapsedSeconds.toString()
+                                } else {
+                                    isTimerRunning = true
+                                }
+                            },
+                        ) {
+                            Text(if (isTimerRunning) "Stop" else "Start")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                isTimerRunning = false
+                                elapsedSeconds = 0
+                            },
+                        ) {
+                            Text("Reset")
+                        }
+                    }
+                }
+            }
+
             OutlinedTextField(
                 value = brewTimeText,
                 onValueChange = { brewTimeText = it },
-                placeholder = { Text("e.g. 240") },
+                placeholder = { Text("Populated when timer stops, or type seconds") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
@@ -171,10 +309,11 @@ fun AddBrewScreen(
                         Text(
                             text = if (star <= rating) "★" else "☆",
                             style = MaterialTheme.typography.titleLarge,
-                            color = if (star <= rating)
+                            color = if (star <= rating) {
                                 MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurfaceVariant,
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                     }
                 }
@@ -189,14 +328,14 @@ fun AddBrewScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "☕ Grind Tip",
+                        text = "☕ Grind Tip ($grinderModelName · $grindMicrons µm)",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = grindTip,
+                        text = recommendGrindAdjustment(grindClicks, tasteProfile),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
@@ -218,16 +357,18 @@ fun AddBrewScreen(
                     onClick = {
                         onSaveBrew(
                             BrewLog(
-                                id               = nextId,
-                                beanName         = beanName.trim(),
-                                roastLevel       = roastLevel,
-                                brewMethod       = brewMethod,
-                                grindClicks      = grindClicks,
-                                doseGrams        = doseGramsText.toDouble(),
-                                brewTimeSeconds  = brewTimeText.toInt(),
-                                tasteProfile     = tasteProfile,
-                                rating           = rating,
-                                isSynced         = false,
+                                id = 0,
+                                beanName = beanName.trim(),
+                                roastLevel = roastLevel,
+                                brewMethod = brewMethod,
+                                grindClicks = grindClicks,
+                                doseGrams = doseGramsText.toDouble(),
+                                brewTimeSeconds = brewTimeText.toInt(),
+                                tasteProfile = tasteProfile,
+                                rating = rating,
+                                isSynced = false,
+                                grinderModel = grinderModelName,
+                                grindMicrons = grindMicrons,
                             )
                         )
                     },
@@ -238,14 +379,10 @@ fun AddBrewScreen(
                 }
             }
 
-            Spacer(Modifier.height(24.dp)) // breathing room above the keyboard
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Helpers
-// ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun SectionLabel(text: String) {
@@ -267,21 +404,23 @@ private fun ChipRow(
         options.forEach { option ->
             FilterChip(
                 selected = selected == option,
-                onClick  = { onSelect(option) },
-                label    = { Text(option) },
+                onClick = { onSelect(option) },
+                label = { Text(option) },
             )
         }
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Preview
-// ─────────────────────────────────────────────────────────────────────────────
-
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun AddBrewScreenPreview() {
     BrewLabTheme {
-        AddBrewScreen(onSaveBrew = {}, onCancel = {})
+        AddBrewScreen(
+            beans = sampleBeans,
+            grinders = sampleGrinders,
+            lastDoseForMethod = { 18.0 },
+            onSaveBrew = {},
+            onCancel = {},
+        )
     }
 }
