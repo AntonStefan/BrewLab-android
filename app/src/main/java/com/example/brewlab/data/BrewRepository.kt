@@ -14,5 +14,7 @@ interface BrewRepository {
     suspend fun saveBean(bean: CoffeeBean)
     suspend fun saveGrinder(grinder: GrinderProfile)
 
+    suspend fun deleteBrew(id: Int)
+
     suspend fun refresh()
 }

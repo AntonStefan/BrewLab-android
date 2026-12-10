@@ -51,6 +51,10 @@ class FakeBrewRepository(
         }
     }
 
+    override suspend fun deleteBrew(id: Int) {
+        _brews.update { current -> current.filterNot { it.id == id } }
+    }
+
     override suspend fun refresh() {
         if (shouldFailRefresh) throw IOException("Simulated offline network failure")
         _brews.update { current -> current.map { it.copy(isSynced = true) } }

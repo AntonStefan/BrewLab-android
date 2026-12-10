@@ -20,6 +20,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -63,6 +64,7 @@ fun AddBrewScreen(
     lastDoseForMethod: (String) -> Double?,
     onSaveBrew: (BrewLog) -> Unit,
     onCancel: () -> Unit,
+    onSaveGrinder: (GrinderProfile) -> Unit,
 ) {
     // Process-death-safe form state
     var beanName by rememberSaveable { mutableStateOf("") }
@@ -78,6 +80,7 @@ fun AddBrewScreen(
     // Dropdown open/closed state (ephemeral UI state)
     var beanMenuExpanded by remember { mutableStateOf(false) }
     var grinderMenuExpanded by remember { mutableStateOf(false) }
+    var showAddGrinderDialog by rememberSaveable { mutableStateOf(false) }
 
     // Extraction stopwatch state
     var isTimerRunning by rememberSaveable { mutableStateOf(false) }
@@ -209,6 +212,14 @@ fun AddBrewScreen(
                             },
                         )
                     }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("+ Add custom grinder") },
+                        onClick = {
+                            grinderMenuExpanded = false
+                            showAddGrinderDialog = true
+                        },
+                    )
                 }
             }
 
@@ -382,6 +393,15 @@ fun AddBrewScreen(
             Spacer(Modifier.height(24.dp))
         }
     }
+    if (showAddGrinderDialog) {
+        AddGrinderDialog(
+            onDismiss = { showAddGrinderDialog = false },
+            onConfirm = { newGrinder ->
+                onSaveGrinder(newGrinder)
+                showAddGrinderDialog = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -421,6 +441,7 @@ fun AddBrewScreenPreview() {
             lastDoseForMethod = { 18.0 },
             onSaveBrew = {},
             onCancel = {},
+            onSaveGrinder = {}
         )
     }
 }
