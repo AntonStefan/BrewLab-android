@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# BrewLab mock server data (recreated from the seed catalog on first start)
+server/db.json

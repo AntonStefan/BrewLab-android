@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">BrewLab</string>
+
+    <!-- Background sync notification (data/sync/SyncNotifications.kt) -->
+    <string name="sync_channel_name">Background sync</string>
+    <string name="sync_channel_description">Tells you when brews logged offline have been uploaded.</string>
+    <string name="sync_notification_title">BrewLab synced</string>
+    <plurals name="sync_notification_text">
+        <item quantity="one">%d offline change uploaded to the server.</item>
+        <item quantity="other">%d offline changes uploaded to the server.</item>
+    </plurals>
 </resources>
