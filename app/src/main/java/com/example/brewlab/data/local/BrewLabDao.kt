@@ -65,4 +65,12 @@ interface BrewLabDao {
 
     @Query("UPDATE grinder_profiles SET isSynced = 1 WHERE id = :id")
     suspend fun markGrinderSynced(id: Int)
+
+    // Used by sync when the server stores an offline-created bean/grinder under a different id:
+    // the local row is removed and re-inserted with the server's id.
+    @Query("DELETE FROM coffee_beans WHERE id = :id")
+    suspend fun deleteBean(id: Int)
+
+    @Query("DELETE FROM grinder_profiles WHERE id = :id")
+    suspend fun deleteGrinder(id: Int)
 }
